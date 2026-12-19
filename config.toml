@@ -1,0 +1,2 @@
+# GTA6MapBlips options. Hotkeys are fixed to K (toggle) and L (reload).
+log_level = "info"

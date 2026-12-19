@@ -1,0 +1,4 @@
+# GTA6MapBlips POI data
+# name|category|world_x|world_y|world_z|icon_name
+# Replace this comment-only template with real POI rows.
+# Coordinates must be GTA VI world coordinates, not website pixel/tile coordinates.

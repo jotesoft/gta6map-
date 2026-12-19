@@ -1,0 +1,5 @@
+# GTA6MapBlips POI file (UTF-8, one POI per line)
+# Format: name|category|world_x|world_y|world_z|icon_name
+# Coordinates must be GTA VI world coordinates, not GTA6MAP.IO screen pixels.
+# Example only (NOT a real GTA VI location):
+# Downtown ATM|ATM|125.5|-340.2|18.0|blip_cash

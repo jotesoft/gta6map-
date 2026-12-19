@@ -1,0 +1,74 @@
+name: Build GTA6MapBlips for Vodka
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download modsdk 1.7.1 SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://git.gtahub.st/jack/mod-sdk/releases/download/v1.7.1-alpha.1/modsdk-1.7.1-sdk.zip'
+          $zip = Join-Path $env:RUNNER_TEMP 'modsdk-1.7.1-sdk.zip'
+          $sdk = Join-Path $env:RUNNER_TEMP 'modsdk-1.7.1-sdk'
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          $expected = '43c4b169d27a8af6b959b65f06ff3fc75fc08c5e9975da3373b15d01c256a3b2'
+          if ($actual -ne $expected) {
+            throw "SDK checksum mismatch. Expected $expected, got $actual"
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $sdk -Force
+          $config = Get-ChildItem -LiteralPath $sdk -Recurse -File |
+            Where-Object { $_.Name -match '^modsdk(-config|Config)\.cmake$' } |
+            Select-Object -First 1
+          if (-not $config) { throw 'Could not find modsdk CMake package in the downloaded SDK.' }
+          "MODSDK_DIR=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MODSDK_CONFIG_DIR=$($config.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure x64 Release build
+        shell: pwsh
+        run: cmake --preset vs2022 "-Dmodsdk_DIR=$env:MODSDK_CONFIG_DIR"
+
+      - name: Compile plugin
+        shell: pwsh
+        run: cmake --build --preset vs2022
+
+      - name: Prepare installable Vodka mod folder
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dll = Get-ChildItem -Path (Join-Path $env:GITHUB_WORKSPACE 'build') -Filter 'gta6mapblips.dll' -Recurse -File |
+            Select-Object -First 1
+          if (-not $dll) { throw 'Build completed but gta6mapblips.dll was not found.' }
+          $destination = Join-Path $env:GITHUB_WORKSPACE 'artifact\gta6mapblips'
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          Copy-Item -Path (Join-Path $dll.DirectoryName '*') -Destination $destination -Recurse -Force
+          if (-not (Test-Path (Join-Path $destination 'mod.toml'))) {
+            Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'mod.toml') $destination
+          }
+          if (-not (Test-Path (Join-Path $destination 'poi.txt'))) {
+            Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'poi.txt') $destination
+          }
+          if (-not (Test-Path (Join-Path $destination 'config.toml'))) {
+            Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'config.toml') $destination
+          }
+          Get-ChildItem -Path $destination -Recurse | Select-Object FullName
+
+      - name: Upload compiled plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTA6MapBlips-Vodka-Plugin
+          path: artifact/gta6mapblips/
+          if-no-files-found: error
+          retention-days: 14

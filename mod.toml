@@ -1,0 +1,7 @@
+id = "gta6mapblips"
+name = "GTA6MapBlips"
+version = "0.2.0"
+api = 1
+entry = "gta6mapblips.dll"
+games = ["1794606036"]
+enabled = true
